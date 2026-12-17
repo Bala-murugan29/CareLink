@@ -1,0 +1,7 @@
+-- Optional development seed data (DO NOT run in production).
+-- Note: Partner Ed25519 keys are NOT hardcoded here; run deploy/scripts/seed-dev.sh
+-- after init-dev.sh so both agents register the freshly generated local public keys.
+--
+-- Apply manually with:
+--   psql "$HOSPITAL_DATABASE_URL" -f migrations/seed_hospital_dev.sql
+--   psql "$INSURER_DATABASE_URL"  -f migrations/seed_insurer_dev.sql

@@ -2,7 +2,29 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import fs from 'fs';
 import path from 'path';
-import {defineConfig} from 'vite';
+import {defineConfig, type ProxyOptions} from 'vite';
+
+function createProxyErrorHandler(label: string): NonNullable<ProxyOptions['configure']> {
+  return (proxy) => {
+    proxy.on('error', (_err, _req, res) => {
+      if (!res) return;
+      if ('writeHead' in res && typeof res.writeHead === 'function') {
+        if (!res.headersSent) {
+          res.writeHead(503, {'Content-Type': 'application/json'});
+        }
+        res.end(
+          JSON.stringify({
+            code: 'ENDPOINT_NOT_CONFIGURED',
+            message: `${label} is not reachable on the configured proxy target.`,
+            retryable: true,
+          }),
+        );
+      } else if ('end' in res && typeof res.end === 'function') {
+        res.end();
+      }
+    });
+  };
+}
 
 export default defineConfig(() => {
   return {
@@ -45,6 +67,25 @@ export default defineConfig(() => {
       hmr: process.env.DISABLE_HMR !== 'true',
       // Disable file watching when DISABLE_HMR is true to save CPU during agent edits.
       watch: process.env.DISABLE_HMR === 'true' ? null : {},
+      proxy: {
+        '/api/v1/insurer/': {
+          target: process.env.INSURER_API_TARGET || 'http://127.0.0.1:8082',
+          changeOrigin: true,
+          rewrite: (reqPath) => reqPath.replace(/^\/api\/v1\/insurer/, '/api/v1'),
+          configure: createProxyErrorHandler('Insurance Agent'),
+        },
+        '/api/v1/ws': {
+          target: process.env.HOSPITAL_API_TARGET || 'http://127.0.0.1:8081',
+          ws: true,
+          changeOrigin: true,
+          configure: createProxyErrorHandler('Hospital Agent WebSocket'),
+        },
+        '/api/v1': {
+          target: process.env.HOSPITAL_API_TARGET || 'http://127.0.0.1:8081',
+          changeOrigin: true,
+          configure: createProxyErrorHandler('Hospital Agent'),
+        },
+      },
     },
   };
 });

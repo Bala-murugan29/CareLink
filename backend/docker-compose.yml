@@ -1,0 +1,171 @@
+# Local development stack for CareLink Agents Rust backend.
+# Run ./deploy/scripts/init-dev.sh once to generate fresh local secrets in backend/.env.
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-carelink}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run ./deploy/scripts/init-dev.sh to populate POSTGRES_PASSWORD}
+      POSTGRES_DB: carelink_hospital
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./deploy/postgres/init-dbs.sql:/docker-entrypoint-initdb.d/init-dbs.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d carelink_hospital"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    ports:
+      - "127.0.0.1:6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+
+  nats:
+    image: nats:2.10-alpine
+    restart: unless-stopped
+    command: ["-js", "-m", "8222", "-sd", "/data/jetstream"]
+    ports:
+      - "127.0.0.1:4222:4222"
+      - "127.0.0.1:8222:8222"
+    volumes:
+      - nats_data:/data/jetstream
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8222/healthz || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+
+  minio:
+    image: minio/minio:latest
+    restart: unless-stopped
+    command: ["server", "/data", "--console-address", ":9001"]
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-carelink-minio}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?Run ./deploy/scripts/init-dev.sh to populate MINIO_ROOT_PASSWORD}
+    ports:
+      - "127.0.0.1:9000:9000"
+      - "127.0.0.1:9001:9001"
+    volumes:
+      - minio_data:/data
+
+  hospital-agent:
+    build:
+      context: .
+      dockerfile: deploy/Dockerfile.hospital
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      nats:
+        condition: service_healthy
+    environment:
+      APP_ENV: ${APP_ENV:-development}
+      LOG_FORMAT: ${LOG_FORMAT:-json}
+      RUST_LOG: ${RUST_LOG:-info,carelink=debug,hospital_agent=debug}
+      AUTH_MODE: ${AUTH_MODE:-oidc}
+      HOSPITAL_HTTP_BIND: 0.0.0.0:8081
+      HOSPITAL_GRPC_BIND: 0.0.0.0:50051
+      HOSPITAL_DATABASE_URL: postgres://${POSTGRES_USER:-carelink}:${POSTGRES_PASSWORD:?Run init-dev.sh}@postgres:5432/carelink_hospital
+      DB_MAX_CONNECTIONS: ${DB_MAX_CONNECTIONS:-16}
+      REDIS_URL: redis://redis:6379
+      NATS_URL: nats://nats:4222
+      UPLOAD_DIR: /data/uploads
+      FIELD_ENCRYPTION_KEY_ID: ${FIELD_ENCRYPTION_KEY_ID:-kms-v1}
+      FIELD_ENCRYPTION_KEY_B64: ${FIELD_ENCRYPTION_KEY_B64:?Run init-dev.sh to populate FIELD_ENCRYPTION_KEY_B64}
+      BLIND_INDEX_KEY_B64: ${BLIND_INDEX_KEY_B64:?Run init-dev.sh to populate BLIND_INDEX_KEY_B64}
+      DEFAULT_HOSPITAL_ID: ${DEFAULT_HOSPITAL_ID:-0193f2a4-0000-7000-8000-000000000001}
+      HOSPITAL_AGENT_ID: ${HOSPITAL_AGENT_ID:-hosp_001}
+      HOSPITAL_KEY_ID: ${HOSPITAL_KEY_ID:-hosp-k1}
+      HOSPITAL_SIGNING_KEY_B64: ${HOSPITAL_SIGNING_KEY_B64:?Run init-dev.sh to populate HOSPITAL_SIGNING_KEY_B64}
+      DEFAULT_INSURER_AGENT_ID: ${DEFAULT_INSURER_AGENT_ID:-ins_001}
+      DEFAULT_INSURER_KEY_ID: ${DEFAULT_INSURER_KEY_ID:-ins-k1}
+      DEFAULT_INSURER_PUBLIC_KEY_PEM: ${DEFAULT_INSURER_PUBLIC_KEY_PEM:-}
+      A2A_TRANSPORT_MODE: ${A2A_TRANSPORT_MODE:-dual}
+      A2A_CLOCK_SKEW_MS: ${A2A_CLOCK_SKEW_MS:-60000}
+      ELIGIBILITY_CACHE_TTL_SECS: ${ELIGIBILITY_CACHE_TTL_SECS:-900}
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:3000,http://127.0.0.1:3000}
+      OIDC_ISSUER: ${OIDC_ISSUER:-}
+      OIDC_AUDIENCE: ${OIDC_AUDIENCE:-}
+      OIDC_JWKS_URL: ${OIDC_JWKS_URL:-}
+      OCR_ENDPOINT_URL: ${OCR_ENDPOINT_URL:-}
+      OCR_API_TOKEN: ${OCR_API_TOKEN:-}
+      HIS_FHIR_BASE_URL: ${HIS_FHIR_BASE_URL:-}
+      HIS_FHIR_TOKEN: ${HIS_FHIR_TOKEN:-}
+      MTLS_CERT_PATH: ${HOSPITAL_MTLS_CERT_PATH:-}
+      MTLS_KEY_PATH: ${HOSPITAL_MTLS_KEY_PATH:-}
+      MTLS_CA_PATH: ${MTLS_CA_PATH:-}
+      MTLS_PEER_DOMAIN: ${HOSPITAL_MTLS_PEER_DOMAIN:-}
+    ports:
+      - "127.0.0.1:8081:8081"
+      - "127.0.0.1:50051:50051"
+    volumes:
+      - hospital_uploads:/data/uploads
+
+  insurance-agent:
+    build:
+      context: .
+      dockerfile: deploy/Dockerfile.insurer
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      nats:
+        condition: service_healthy
+    environment:
+      APP_ENV: ${APP_ENV:-development}
+      LOG_FORMAT: ${LOG_FORMAT:-json}
+      RUST_LOG: ${RUST_LOG:-info,carelink=debug,insurance_agent=debug}
+      AUTH_MODE: ${AUTH_MODE:-oidc}
+      INSURER_HTTP_BIND: 0.0.0.0:8082
+      INSURER_GRPC_BIND: 0.0.0.0:50052
+      INSURER_DATABASE_URL: postgres://${POSTGRES_USER:-carelink}:${POSTGRES_PASSWORD:?Run init-dev.sh}@postgres:5432/carelink_insurer
+      DB_MAX_CONNECTIONS: ${DB_MAX_CONNECTIONS:-16}
+      REDIS_URL: redis://redis:6379
+      NATS_URL: nats://nats:4222
+      FIELD_ENCRYPTION_KEY_ID: ${FIELD_ENCRYPTION_KEY_ID:-kms-v1}
+      FIELD_ENCRYPTION_KEY_B64: ${FIELD_ENCRYPTION_KEY_B64:?Run init-dev.sh to populate FIELD_ENCRYPTION_KEY_B64}
+      BLIND_INDEX_KEY_B64: ${BLIND_INDEX_KEY_B64:?Run init-dev.sh to populate BLIND_INDEX_KEY_B64}
+      INSURER_AGENT_ID: ${INSURER_AGENT_ID:-ins_001}
+      INSURER_KEY_ID: ${INSURER_KEY_ID:-ins-k1}
+      INSURER_SIGNING_KEY_B64: ${INSURER_SIGNING_KEY_B64:?Run init-dev.sh to populate INSURER_SIGNING_KEY_B64}
+      DEFAULT_HOSPITAL_AGENT_ID: ${DEFAULT_HOSPITAL_AGENT_ID:-hosp_001}
+      DEFAULT_HOSPITAL_KEY_ID: ${DEFAULT_HOSPITAL_KEY_ID:-hosp-k1}
+      DEFAULT_HOSPITAL_PUBLIC_KEY_PEM: ${DEFAULT_HOSPITAL_PUBLIC_KEY_PEM:-}
+      PAS_ADAPTER: ${PAS_ADAPTER:-mock}
+      PAS_BASE_URL: ${PAS_BASE_URL:-}
+      PAS_API_TOKEN: ${PAS_API_TOKEN:-}
+      A2A_TRANSPORT_MODE: ${A2A_TRANSPORT_MODE:-dual}
+      A2A_CLOCK_SKEW_MS: ${A2A_CLOCK_SKEW_MS:-60000}
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:3000,http://127.0.0.1:3000}
+      OIDC_ISSUER: ${OIDC_ISSUER:-}
+      OIDC_AUDIENCE: ${OIDC_AUDIENCE:-}
+      OIDC_JWKS_URL: ${OIDC_JWKS_URL:-}
+      MTLS_CERT_PATH: ${INSURER_MTLS_CERT_PATH:-}
+      MTLS_KEY_PATH: ${INSURER_MTLS_KEY_PATH:-}
+      MTLS_CA_PATH: ${MTLS_CA_PATH:-}
+      MTLS_PEER_DOMAIN: ${INSURER_MTLS_PEER_DOMAIN:-}
+    ports:
+      - "127.0.0.1:8082:8082"
+      - "127.0.0.1:50052:50052"
+
+volumes:
+  postgres_data:
+  nats_data:
+  minio_data:
+  hospital_uploads:

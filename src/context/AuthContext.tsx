@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { setBearerTokenProvider } from '../api/client';
+import { setBearerTokenProvider, setExtraHeadersProvider } from '../api/client';
 import { ENV } from '../config/env';
 import type { PortalId, UserRole, UserSession } from '../types/domain';
 import { generateUuid } from '../utils/format';
@@ -172,6 +172,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     setBearerTokenProvider(() => accessTokenRef.current);
   }, []);
+
+  useEffect(() => {
+    setExtraHeadersProvider((): Record<string, string> => {
+      if (session?.mode !== 'review') return {};
+      return {
+        'X-Dev-Role': session.role,
+        'X-Dev-Subject': session.subject,
+      };
+    });
+    return () => setExtraHeadersProvider(() => ({}));
+  }, [session]);
 
   // Capture standard OIDC implicit/PKCE redirect fragment or token handoff if returned by backend gateway
   useEffect(() => {

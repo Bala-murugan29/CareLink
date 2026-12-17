@@ -1,0 +1,8 @@
+target/
+.env
+.env.*
+!.env.example
+data/
+deploy/certs/
+*.log
+.DS_Store

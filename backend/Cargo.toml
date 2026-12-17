@@ -1,0 +1,86 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/carelink-proto",
+    "crates/carelink-types",
+    "crates/carelink-crypto",
+    "crates/carelink-telemetry",
+    "crates/carelink-core",
+    "adapters/insurer-pas-mock",
+    "adapters/insurer-pas-generic",
+    "adapters/his-fhir",
+    "services/hospital-agent",
+    "services/insurance-agent",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "Apache-2.0"
+rust-version = "1.82"
+
+[workspace.dependencies]
+# Internal workspace crates
+carelink-proto = { path = "crates/carelink-proto" }
+carelink-types = { path = "crates/carelink-types" }
+carelink-crypto = { path = "crates/carelink-crypto" }
+carelink-telemetry = { path = "crates/carelink-telemetry" }
+carelink-core = { path = "crates/carelink-core" }
+insurer-pas-mock = { path = "adapters/insurer-pas-mock" }
+insurer-pas-generic = { path = "adapters/insurer-pas-generic" }
+his-fhir = { path = "adapters/his-fhir" }
+
+# Async runtime & streams
+tokio = { version = "1.43", features = ["full"] }
+futures-util = "0.3"
+async-trait = "0.1"
+bytes = "1"
+http = "1"
+
+# HTTP / WebSocket
+axum = { version = "0.8", features = ["ws", "multipart", "macros"] }
+tower = { version = "0.5", features = ["limit", "timeout", "util"] }
+tower-http = { version = "0.6", features = ["cors", "trace", "limit", "request-id", "util"] }
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls", "multipart"] }
+
+# gRPC / Protobuf / TLS
+tonic = { version = "0.12.3", features = ["tls", "tls-roots", "transport", "codegen", "prost"] }
+tonic-build = "0.12.3"
+prost = "0.13.3"
+prost-types = "0.13.3"
+protoc-bin-vendored = "3"
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+
+# Data stores & messaging
+sqlx = { version = "0.8", default-features = false, features = ["runtime-tokio", "tls-rustls-ring", "postgres", "uuid", "chrono", "json", "migrate", "macros"] }
+redis = { version = "0.27", features = ["tokio-comp", "connection-manager"] }
+async-nats = "0.38"
+
+# Serialization, IDs, time, URLs
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+uuid = { version = "1.11", features = ["v4", "v7", "serde"] }
+chrono = { version = "0.4", features = ["serde"] }
+url = "2.5"
+
+# Cryptography & auth
+ed25519-dalek = { version = "2.1", features = ["rand_core", "pkcs8", "pem"] }
+aes-gcm = "0.10"
+hmac = "0.12"
+sha2 = "0.10"
+rand = "0.8"
+base64 = "0.22"
+hex = "0.4"
+jsonwebtoken = "9.3"
+secrecy = { version = "0.10", features = ["serde"] }
+
+# Errors & config
+thiserror = "2"
+anyhow = "1"
+dotenvy = "0.15"
+
+# Observability
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "json", "fmt"] }
+metrics = "0.24"
+metrics-exporter-prometheus = { version = "0.16", default-features = false }

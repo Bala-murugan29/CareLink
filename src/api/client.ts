@@ -31,9 +31,14 @@ export class ApiError extends Error {
 }
 
 let bearerTokenProvider: () => string | null = () => null;
+let extraHeadersProvider: () => Record<string, string> = () => ({});
 
 export function setBearerTokenProvider(provider: () => string | null): void {
   bearerTokenProvider = provider;
+}
+
+export function setExtraHeadersProvider(provider: () => Record<string, string>): void {
+  extraHeadersProvider = provider;
 }
 
 export interface RequestOptions {
@@ -82,9 +87,15 @@ export async function apiRequest<T>(
   }
 
   const endpointLabel = `${method} ${url}`;
+  const extraHeaders: Record<string, string> = {};
+  for (const [k, v] of Object.entries(extraHeadersProvider())) {
+    if (v) extraHeaders[k] = v;
+  }
+
   const headers: Record<string, string> = {
     Accept: 'application/json',
     'X-Request-Id': requestId,
+    ...extraHeaders,
     ...(options.headers || {}),
   };
 

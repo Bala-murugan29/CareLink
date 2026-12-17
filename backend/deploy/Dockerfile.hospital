@@ -1,0 +1,32 @@
+# syntax=docker/dockerfile:1.7
+
+FROM lukemathwalker/cargo-chef:latest-rust-1.84.0-bookworm AS chef
+WORKDIR /app
+
+FROM chef AS planner
+COPY . .
+RUN cargo chef prepare --recipe-path recipe.json
+
+FROM chef AS builder
+COPY --from=planner /app/recipe.json recipe.json
+# Protobuf schema must be present because carelink-proto/build.rs compiles it during cook.
+COPY crates/carelink-proto/proto crates/carelink-proto/proto
+RUN cargo chef cook --release --recipe-path recipe.json
+
+COPY . .
+RUN cargo build --release --bin hospital-agent && \
+    mkdir -p /data/uploads && \
+    chown 65532:65532 /data/uploads
+
+FROM gcr.io/distroless/cc-debian12:nonroot AS runtime
+WORKDIR /app
+COPY --from=builder /app/target/release/hospital-agent /usr/local/bin/hospital-agent
+COPY --from=builder --chown=65532:65532 /data/uploads /data/uploads
+
+ENV HOSPITAL_HTTP_BIND=0.0.0.0:8081 \
+    HOSPITAL_GRPC_BIND=0.0.0.0:50051 \
+    UPLOAD_DIR=/data/uploads
+
+EXPOSE 8081 50051
+USER nonroot:nonroot
+ENTRYPOINT ["/usr/local/bin/hospital-agent"]

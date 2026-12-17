@@ -1,0 +1,53 @@
+syntax = "proto3";
+
+package carelink.a2a.v1;
+
+// CareLink Agents A2A Protocol v1.0
+// Every RPC exchanges an Ed25519-signed Envelope over gRPC/HTTP2 (mTLS in production).
+// Sensitive PHI/PII inside payloads may be encrypted at field level before encoding.
+
+service InsuranceAgent {
+  rpc CheckEligibility (Envelope) returns (Envelope); // EligibilityRequest -> EligibilityResponse
+  rpc RequestPreAuth   (Envelope) returns (Envelope); // PreAuthRequest -> PreAuthResponse
+  rpc GetCaseStatus    (Envelope) returns (Envelope); // StatusQuery -> StatusUpdate
+  rpc SubmitDocuments  (Envelope) returns (Envelope); // DocumentBundle -> Ack
+  rpc Ping             (Envelope) returns (Envelope); // Health and clock check
+}
+
+service HospitalAgent {
+  rpc PushStatusUpdate (Envelope) returns (Envelope); // Insurer -> Hospital async decision
+  rpc RequestInfo      (Envelope) returns (Envelope); // Insurer requests additional documents
+}
+
+message Envelope {
+  string message_id      = 1;  // UUIDv7
+  string correlation_id  = 2;  // Ties request and response to one case/flow
+  string idempotency_key = 3;  // Deduplicates retries per sender_id
+  string sender_id       = 4;  // Registered agent identifier
+  string receiver_id     = 5;  // Target agent identifier
+  MessageType type       = 6;  // Envelope message discriminator
+  string schema_version  = 7;  // Semantic version, e.g. "1.0"
+  int64 created_at_ms    = 8;  // UTC epoch milliseconds (checked within clock skew)
+  int64 expires_at_ms    = 9;  // UTC epoch milliseconds (TTL)
+  string consent_ref     = 10; // Consent artifact UUID/reference
+  string trace_id        = 11; // Distributed trace / X-Request-Id propagation
+  bytes payload          = 12; // UTF-8 canonical JSON or protobuf-encoded typed body
+  bytes signature        = 13; // Ed25519 signature over canonical envelope (excluding signature)
+  string key_id          = 14; // Signing key identifier registered with counterparty
+}
+
+enum MessageType {
+  MESSAGE_TYPE_UNSPECIFIED = 0;
+  ELIGIBILITY_REQUEST      = 1;
+  ELIGIBILITY_RESPONSE     = 2;
+  PREAUTH_REQUEST          = 3;
+  PREAUTH_RESPONSE         = 4;
+  STATUS_QUERY             = 5;
+  STATUS_UPDATE            = 6;
+  ESCALATION_NOTICE        = 7;
+  INFO_REQUEST             = 8;
+  DOCUMENT_BUNDLE          = 9;
+  ACK                      = 10;
+  ERROR                    = 11;
+  PING                     = 12;
+}
