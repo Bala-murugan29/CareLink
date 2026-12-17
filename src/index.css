@@ -1,0 +1,198 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-display: "Plus Jakarta Sans", "Noto Sans Devanagari", system-ui, -apple-system, sans-serif;
+  --font-sans: "Public Sans", "Noto Sans Devanagari", system-ui, -apple-system, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --color-canvas: var(--bg-canvas);
+  --color-surface: var(--bg-surface);
+  --color-subtle: var(--bg-subtle);
+  --color-line: var(--border-line);
+  --color-line-strong: var(--border-line-strong);
+  --color-ink: var(--text-ink);
+  --color-muted: var(--text-muted);
+
+  --color-primary: var(--accent-primary);
+  --color-primary-hover: var(--accent-primary-hover);
+  --color-primary-soft: var(--accent-primary-soft);
+  --color-on-primary: var(--accent-on-primary);
+
+  --color-success: var(--accent-success);
+  --color-success-soft: var(--accent-success-soft);
+  --color-success-line: var(--accent-success-line);
+  --color-on-success: var(--accent-on-success);
+
+  --color-warning: var(--accent-warning);
+  --color-warning-icon: var(--accent-warning-icon);
+  --color-warning-soft: var(--accent-warning-soft);
+  --color-warning-line: var(--accent-warning-line);
+
+  --color-danger: var(--accent-danger);
+  --color-danger-soft: var(--accent-danger-soft);
+  --color-danger-line: var(--accent-danger-line);
+  --color-on-danger: var(--accent-on-danger);
+
+  --color-info: var(--accent-info);
+  --color-info-soft: var(--accent-info-soft);
+  --color-info-line: var(--accent-info-line);
+}
+
+:root {
+  color-scheme: light;
+  --bg-canvas: #F4F6F8;
+  --bg-surface: #FFFFFF;
+  --bg-subtle: #ECEFF3;
+  --border-line: #D8DEE4;
+  --border-line-strong: #B6C0CC;
+  --text-ink: #1B1F24;
+  --text-muted: #4B5563;
+
+  --accent-primary: #1F6FEB;
+  --accent-primary-hover: #1759C4;
+  --accent-primary-soft: #EBF3FE;
+  --accent-on-primary: #FFFFFF;
+
+  --accent-success: #1A7F4B;
+  --accent-success-soft: #EAF6EF;
+  --accent-success-line: #A7D7BC;
+  --accent-on-success: #FFFFFF;
+
+  --accent-warning: #8A5600;
+  --accent-warning-icon: #D98E04;
+  --accent-warning-soft: #FDF5E4;
+  --accent-warning-line: #E8C784;
+
+  --accent-danger: #B92E2E;
+  --accent-danger-soft: #FCEEEE;
+  --accent-danger-line: #E7B2B2;
+  --accent-on-danger: #FFFFFF;
+
+  --accent-info: #1D63C9;
+  --accent-info-soft: #EDF4FE;
+  --accent-info-line: #B3CEF7;
+}
+
+.dark {
+  color-scheme: dark;
+  --bg-canvas: #0D1117;
+  --bg-surface: #161B22;
+  --bg-subtle: #1F2630;
+  --border-line: #2B3440;
+  --border-line-strong: #414E60;
+  --text-ink: #E6EDF3;
+  --text-muted: #9AA4B2;
+
+  --accent-primary: #58A6FF;
+  --accent-primary-hover: #79B8FF;
+  --accent-primary-soft: #13253B;
+  --accent-on-primary: #0D1117;
+
+  --accent-success: #3FB950;
+  --accent-success-soft: #102A1B;
+  --accent-success-line: #235C39;
+  --accent-on-success: #0D1117;
+
+  --accent-warning: #E3B341;
+  --accent-warning-icon: #E3B341;
+  --accent-warning-soft: #2C220D;
+  --accent-warning-line: #664C16;
+
+  --accent-danger: #F85149;
+  --accent-danger-soft: #311517;
+  --accent-danger-line: #6F2A2D;
+  --accent-on-danger: #0D1117;
+
+  --accent-info: #58A6FF;
+  --accent-info-soft: #13253B;
+  --accent-info-line: #274D7A;
+}
+
+.high-contrast:not(.dark) {
+  --bg-canvas: #FFFFFF;
+  --bg-surface: #FFFFFF;
+  --bg-subtle: #E5E7EB;
+  --border-line: #374151;
+  --border-line-strong: #111827;
+  --text-ink: #000000;
+  --text-muted: #1F2937;
+  --accent-primary: #0B4FCC;
+  --accent-success: #0E5C34;
+  --accent-warning: #6B4200;
+  --accent-danger: #9E1C1C;
+  --accent-info: #0B4FCC;
+}
+
+.high-contrast.dark {
+  --bg-canvas: #000000;
+  --bg-surface: #0A0D12;
+  --bg-subtle: #1A2029;
+  --border-line: #9CA3AF;
+  --border-line-strong: #FFFFFF;
+  --text-ink: #FFFFFF;
+  --text-muted: #E5E7EB;
+  --accent-primary: #79C0FF;
+  --accent-success: #56D364;
+  --accent-warning: #F2CC60;
+  --accent-danger: #FF7B72;
+  --accent-info: #79C0FF;
+}
+
+html {
+  font-family: var(--font-sans);
+  font-size: 16px;
+}
+
+html.large-text {
+  font-size: 18px;
+}
+
+.dark body {
+  letter-spacing: 0.005em;
+}
+
+h1, h2, h3, h4 {
+  font-family: var(--font-display);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.text-balance {
+  text-wrap: balance;
+}
+
+/* Soft pulse reserved strictly for actively verifying eligibility banner */
+@keyframes verify-pulse {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.55;
+  }
+}
+
+.animate-verify-pulse {
+  animation: verify-pulse 1.8s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  body {
+    background: #FFFFFF !important;
+    color: #000000 !important;
+  }
+}

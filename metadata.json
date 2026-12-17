@@ -1,0 +1,10 @@
+{
+  "name": "CareLink Agents",
+  "description": "Autonomous hospital-insurance verification, pre-authorization, escalation, and patient consent platform.",
+  "requestFramePermissions": [
+    "camera"
+  ],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
